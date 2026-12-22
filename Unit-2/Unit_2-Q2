@@ -1,0 +1,58 @@
+-- Name: Shivam Raj
+-- ERP: RU-25-11375
+-- Unit 2, Q2.2: Online Examination System
+
+CREATE TABLE Student (
+    student_id INT PRIMARY KEY,
+    student_name VARCHAR(50) NOT NULL,
+    email VARCHAR(80) UNIQUE
+);
+
+CREATE TABLE Subject (
+    subject_id INT PRIMARY KEY,
+    subject_name VARCHAR(50) NOT NULL
+);
+
+CREATE TABLE Exam (
+    exam_id INT PRIMARY KEY,
+    subject_id INT NOT NULL REFERENCES Subject (subject_id),
+    exam_date DATE NOT NULL
+);
+
+CREATE TABLE Question (
+    question_id INT PRIMARY KEY,
+    exam_id INT REFERENCES Exam (exam_id),
+    question_text TEXT NOT NULL,
+    marks INT CHECK (marks > 0)
+);
+
+CREATE TABLE Student_Response (
+    response_id INT PRIMARY KEY,
+    student_id INT REFERENCES Student (student_id),
+    question_id INT REFERENCES Question (question_id),
+    answer_text TEXT,
+    UNIQUE (student_id, question_id)
+);
+
+INSERT INTO Student VALUES
+(1, 'Aman Kumar', 'aman@example.com'),
+(2, 'Neha Singh', 'neha@example.com');
+
+INSERT INTO Subject VALUES (10, 'DBMS');
+INSERT INTO Exam VALUES (100, 10, '2026-12-26');
+INSERT INTO Question VALUES
+(1001, 100, 'What is a primary key?', 5);
+INSERT INTO Student_Response VALUES
+(1, 1, 1001, 'A key that uniquely identifies a row.');
+
+SELECT * FROM Student;
+SELECT * FROM Student_Response;
+
+-- Invalid example 1: duplicate primary key (will be rejected)
+-- INSERT INTO Student VALUES (1, 'Ravi', 'ravi@example.com');
+
+-- Invalid example 2: marks cannot be zero (will be rejected)
+-- INSERT INTO Question VALUES (1002, 100, 'Define DBMS', 0);
+
+-- Invalid example 3: student_id 99 does not exist (will be rejected)
+-- INSERT INTO Student_Response VALUES (2, 99, 1001, 'Answer');
