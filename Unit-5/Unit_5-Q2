@@ -1,0 +1,227 @@
+-- Name: Shivam Raj
+-- ERP: RU-25-11375
+-- Q5.2: Automated Audit Trail Using Triggers
+
+CREATE TABLE IF NOT EXISTS Product (
+    product_id INT PRIMARY KEY,
+    product_name VARCHAR(100),
+    stock INT,
+    price NUMERIC(10,2)
+);
+
+INSERT INTO Product VALUES
+(1, 'Laptop', 20, 50000),
+(2, 'Mouse', 100, 500),
+(3, 'Keyboard', 50, 900)
+ON CONFLICT (product_id) DO NOTHING;
+
+
+-- =====================================
+-- STEP 2: CREATE AUDIT TABLE
+-- =====================================
+
+CREATE TABLE IF NOT EXISTS Product_Audit (
+    audit_id SERIAL PRIMARY KEY,
+    product_id INT,
+    old_stock INT,
+    new_stock INT,
+    old_price NUMERIC(10,2),
+    new_price NUMERIC(10,2),
+    operation_type VARCHAR(20),
+    operation_time TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    database_user VARCHAR(100)
+);
+
+
+-- =====================================
+-- STEP 3: CREATE TRIGGER FUNCTION
+-- =====================================
+
+CREATE OR REPLACE FUNCTION audit_product_changes()
+RETURNS TRIGGER AS $$
+BEGIN
+
+    IF TG_OP = 'UPDATE' THEN
+
+        IF OLD.stock IS DISTINCT FROM NEW.stock
+           OR OLD.price IS DISTINCT FROM NEW.price THEN
+
+            INSERT INTO Product_Audit (
+                product_id,
+                old_stock,
+                new_stock,
+                old_price,
+                new_price,
+                operation_type,
+                operation_time,
+                database_user
+            )
+            VALUES (
+                OLD.product_id,
+                OLD.stock,
+                NEW.stock,
+                OLD.price,
+                NEW.price,
+                'UPDATE',
+                CURRENT_TIMESTAMP,
+                CURRENT_USER
+            );
+
+        END IF;
+
+        RETURN NEW;
+
+    ELSIF TG_OP = 'DELETE' THEN
+
+        INSERT INTO Product_Audit (
+            product_id,
+            old_stock,
+            new_stock,
+            old_price,
+            new_price,
+            operation_type,
+            operation_time,
+            database_user
+        )
+        VALUES (
+            OLD.product_id,
+            OLD.stock,
+            NULL,
+            OLD.price,
+            NULL,
+            'DELETE',
+            CURRENT_TIMESTAMP,
+            CURRENT_USER
+        );
+
+        RETURN OLD;
+
+    END IF;
+
+    RETURN NULL;
+
+END;
+$$ LANGUAGE plpgsql;
+
+
+-- =====================================
+-- STEP 4: CREATE TRIGGER
+-- =====================================
+
+DROP TRIGGER IF EXISTS product_audit_trigger ON Product;
+
+CREATE TRIGGER product_audit_trigger
+AFTER UPDATE OR DELETE ON Product
+FOR EACH ROW
+EXECUTE FUNCTION audit_product_changes();
+
+
+-- =====================================
+-- STEP 5: TEST TRIGGER
+-- =====================================
+
+UPDATE Product
+SET stock = 15, price = 52000
+WHERE product_id = 1;
+
+UPDATE Product
+SET stock = 80, price = 550
+WHERE product_id = 2;
+
+DELETE FROM Product
+WHERE product_id = 3;
+
+
+-- =====================================
+-- STEP 6: CREATE DATABASE ROLES
+-- Run as PostgreSQL superuser
+-- =====================================
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname = 'administrator'
+    ) THEN
+        CREATE ROLE administrator LOGIN PASSWORD 'Admin@123';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname = 'inventory_manager'
+    ) THEN
+        CREATE ROLE inventory_manager LOGIN PASSWORD 'Inventory@123';
+    END IF;
+
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_roles
+        WHERE rolname = 'readonly_auditor'
+    ) THEN
+        CREATE ROLE readonly_auditor LOGIN PASSWORD 'Auditor@123';
+    END IF;
+END
+$$;
+
+
+-- =====================================
+-- STEP 7: GRANT PERMISSIONS
+-- =====================================
+
+GRANT ALL PRIVILEGES ON Product TO administrator;
+GRANT ALL PRIVILEGES ON Product_Audit TO administrator;
+
+GRANT USAGE, SELECT ON SEQUENCE
+Product_Audit_audit_id_seq TO administrator;
+
+GRANT SELECT, INSERT, UPDATE
+ON Product TO inventory_manager;
+
+GRANT USAGE, SELECT ON SEQUENCE
+Product_Audit_audit_id_seq TO inventory_manager;
+
+GRANT SELECT ON Product TO readonly_auditor;
+GRANT SELECT ON Product_Audit TO readonly_auditor;
+
+
+-- =====================================
+-- STEP 8: TEST PERMISSIONS
+-- =====================================
+
+-- Administrator Test
+SET ROLE administrator;
+
+SELECT * FROM Product;
+
+RESET ROLE;
+
+
+-- Inventory Manager Test
+SET ROLE inventory_manager;
+
+SELECT * FROM Product;
+
+UPDATE Product
+SET stock = 25
+WHERE product_id = 1;
+
+RESET ROLE;
+
+
+-- Auditor Test
+SET ROLE readonly_auditor;
+
+SELECT * FROM Product;
+SELECT * FROM Product_Audit;
+
+RESET ROLE;
+
+
+-- =====================================
+-- STEP 9: DISPLAY FINAL RESULTS
+-- =====================================
+
+SELECT * FROM Product;
+
+SELECT * FROM Product_Audit
+ORDER BY audit_id;
+

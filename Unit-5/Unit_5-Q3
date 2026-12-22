@@ -1,0 +1,123 @@
+-- Name: Shivam Raj
+-- ERP: RU-25-11375
+-- Q5.3: Database Backup and Recovery
+
+-- Create EcommerceDB separately
+-- CREATE DATABASE EcommerceDB;
+-- Connect to EcommerceDB
+CREATE TABLE Customer (
+    customer_id INT PRIMARY KEY,
+    customer_name VARCHAR(50),
+    city VARCHAR(50)
+);
+
+CREATE TABLE Product (
+    product_id INT PRIMARY KEY,
+    product_name VARCHAR(50),
+    price NUMERIC(10,2)
+);
+
+CREATE TABLE Orders (
+    order_id INT PRIMARY KEY,
+    customer_id INT REFERENCES Customer(customer_id),
+    order_date DATE
+);
+
+CREATE TABLE Order_Item (
+    order_item_id INT PRIMARY KEY,
+    order_id INT REFERENCES Orders(order_id),
+    product_id INT REFERENCES Product(product_id),
+    quantity INT
+);
+
+-- Insert Customers
+INSERT INTO Customer VALUES
+(1, 'Aman', 'Raipur'),
+(2, 'Riya', 'Bhilai'),
+(3, 'Karan', 'Durg');
+
+-- Insert Products
+INSERT INTO Product VALUES
+(101, 'Laptop', 50000),
+(102, 'Mouse', 500),
+(103, 'Keyboard', 900);
+
+-- Insert Orders
+INSERT INTO Orders VALUES
+(1001, 1, '2026-11-10'),
+(1002, 2, '2026-11-12'),
+(1003, 3, '2026-11-15');
+
+-- Insert Order Items
+INSERT INTO Order_Item VALUES
+(1, 1001, 101, 1),
+(2, 1001, 102, 2),
+(3, 1002, 103, 1),
+(4, 1003, 102, 1);
+
+-- Verify Original Records
+SELECT COUNT(*) FROM Customer;
+SELECT COUNT(*) FROM Product;
+SELECT COUNT(*) FROM Orders;
+SELECT COUNT(*) FROM Order_Item;
+
+-- Display Order Details
+SELECT
+    o.order_id,
+    c.customer_name,
+    p.product_name,
+    oi.quantity,
+    p.price,
+    oi.quantity * p.price AS total_amount
+FROM Orders o
+JOIN Customer c ON o.customer_id = c.customer_id
+JOIN Order_Item oi ON o.order_id = oi.order_id
+JOIN Product p ON oi.product_id = p.product_id;
+
+-- BACKUP AND RESTORE
+-- Run these commands in Windows CMD / PowerShell:
+--
+-- pg_dump -U postgres -d EcommerceDB -F c -f EcommerceDB.backup
+--
+-- CREATE DATABASE EcommerceDB_Restore;
+--
+-- pg_restore -U postgres -d EcommerceDB_Restore EcommerceDB.backup
+--
+-- Connect to EcommerceDB_Restore and verify:
+
+SELECT COUNT(*) FROM Customer;
+SELECT COUNT(*) FROM Product;
+SELECT COUNT(*) FROM Orders;
+SELECT COUNT(*) FROM Order_Item;
+
+-- MONGODB CODE
+-- Run separately in MongoDB Shell:
+
+/*
+db.Orders.insertOne({
+    _id: 1001,
+    order_date: ISODate("2026-11-10"),
+    customer: {
+        customer_id: 1,
+        customer_name: "Aman",
+        city: "Raipur"
+    },
+    items: [
+        {
+            product_id: 101,
+            product_name: "Laptop",
+            price: 50000,
+            quantity: 1
+        },
+        {
+            product_id: 102,
+            product_name: "Mouse",
+            price: 500,
+            quantity: 2
+        }
+    ],
+    total_amount: 51000
+});
+
+db.Orders.find().pretty();
+
